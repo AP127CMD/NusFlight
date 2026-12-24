@@ -83,6 +83,7 @@ body:not(.list-open) #list { transform: translateX(calc(-100% - 2 * var(--gut)))
 .badge { font: 600 10px/1 var(--cond); letter-spacing: .08em; padding: 3px 5px; border-radius: 4px; text-transform: uppercase; border: 1px solid; }
 .badge.g1000 { color: #b7f36a; border-color: rgba(183, 243, 106, .5); }
 .badge.ahrs { color: var(--green); border-color: rgba(88, 214, 141, .5); }
+.badge.iphone { color: #eb9a64; border-color: rgba(235, 154, 100, .5); }
 .badge.gps { color: var(--cyan); border-color: rgba(69, 211, 230, .5); }
 .badge.track15 { color: var(--amber); border-color: rgba(243, 182, 63, .5); }
 .badge.none { color: var(--ink-3); border-color: var(--line); }

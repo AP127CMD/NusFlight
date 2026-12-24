@@ -16,7 +16,7 @@ export function renderDebrief(root, F, ctx) {
   const out = [];
 
   if (!A) {
-    out.push(`<p class="db-note">This lesson has no G1000 flight data log, so the debrief shows only what its ${esc(F.source === 'ahrs' ? 'Spidertracks AHRS' : F.source)} track supports: the accuracy scores. Import the aircraft's SD card (<code>./fv g1000 import</code>) for approaches, engine, fuel and nav-log comparisons.</p>`);
+    out.push(`<p class="db-note">This lesson has no G1000 flight data log, so the debrief shows only what its ${esc(F.source === 'ahrs' ? 'Spidertracks AHRS' : F.source === 'iphone' ? 'iPhone recording' : F.source)} track supports: the accuracy scores. Import the aircraft's SD card (<code>./fv g1000 import</code>) for approaches, engine, fuel and nav-log comparisons.</p>`);
   } else {
     const crit = A.criteria.stabilised;
     // ---------- summary chips

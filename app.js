@@ -946,7 +946,7 @@ $('list-open').addEventListener('click', () => toggleList());
 $('list-close').addEventListener('click', () => toggleList(false));
 $('search').addEventListener('input', renderList);
 
-const BADGE = { g1000: 'G1000', ahrs: 'AHRS', gps: 'GPS', track15: '15 s', null: 'no track' };
+const BADGE = { g1000: 'G1000', ahrs: 'AHRS', iphone: 'iPhone', gps: 'GPS', track15: '15 s', null: 'no track' };
 function renderList() {
   const q = $('search').value.trim().toLowerCase();
   const box = $('flights');
@@ -978,7 +978,7 @@ function renderList() {
   const measured = all.filter((f) => f.attitude === 'ahrs' || f.attitude === 'g1000').length;
   const panel = all.filter((f) => f.source === 'g1000').length;
   $('list-foot').innerHTML = `<b>${have}</b> of ${all.length} flights have a track · <b>${measured}</b> with measured attitude` +
-    (panel ? ` (<b>${panel}</b> from the aircraft's G1000 log)` : '') + `. GPS / 15 s tracks show estimated attitude.`;
+    (panel ? ` (<b>${panel}</b> from the aircraft's G1000 log)` : '') + `. GPS / iPhone / 15 s tracks show estimated attitude.`;
   markSelected();
 }
 function markSelected() {
