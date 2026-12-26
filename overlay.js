@@ -48,14 +48,14 @@ function attitude(p, st, cx, cy, r) {
   c.save();
   c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.clip();
   c.translate(cx, cy); c.rotate(-st.roll * Math.PI / 180); c.translate(0, st.pitch * ppd);
-  const big = 4 * r;
+  const big = 6 * r;   // still covers the dial at 90° of pitch
   c.globalAlpha = 0.85;
   c.fillStyle = SKY; c.fillRect(-big, -big, 2 * big, big);
   c.fillStyle = GROUND; c.fillRect(-big, 0, 2 * big, big);
   c.globalAlpha = 1;
   p.line(-big, 0, big, 0, '#fff', 2);
-  for (let d = -30; d <= 30; d += 5) {
-    if (!d) continue;
+  for (let d = -90; d <= 90; d += 5) {
+    if (!d || Math.abs(d - st.pitch) > 32) continue;
     const y = -d * ppd, half = d % 10 === 0 ? r * 0.36 : r * 0.16;
     p.line(-half, y, half, y, '#fff', 1.6, 0.95);
     if (d % 10 === 0) {

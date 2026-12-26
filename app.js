@@ -301,8 +301,9 @@ function prepare(F) {
     F.air[i] = (i ? F.air[p] : 0) + (airborne ? dt : 0);
     F.maxAlt[i] = Math.max(i ? F.maxAlt[p] : -1e9, c.baro ? (c.baro[i] ?? -1e9) : c.alt[i]);
     F.maxBank[i] = Math.max(i ? F.maxBank[p] : 0, airborne ? Math.abs(c.roll[i] || 0) : 0);
-    F.minG[i] = Math.min(i ? F.minG[p] : 9, airborne && c.g[i] != null ? c.g[i] : 9);
-    F.maxG[i] = Math.max(i ? F.maxG[p] : 0, airborne && c.g[i] != null ? c.g[i] : 0);
+    const gOk = airborne && c.g[i] != null && (!c.attm || c.attm[i]);
+    F.minG[i] = Math.min(i ? F.minG[p] : 9, gOk ? c.g[i] : 9);
+    F.maxG[i] = Math.max(i ? F.maxG[p] : 0, gOk ? c.g[i] : 0);
     F.hrSum[i] = (i ? F.hrSum[p] : 0) + (c.hr[i] ?? 0); F.hrN[i] = (i ? F.hrN[p] : 0) + (c.hr[i] != null ? 1 : 0);
     F.hrMax[i] = Math.max(i ? F.hrMax[p] : 0, c.hr[i] ?? 0);
   }
@@ -421,6 +422,10 @@ function idxAt(t) {
 const cr = (p0, p1, p2, p3, u) => 0.5 * ((2 * p1) + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (-p0 + 3 * p1 - 3 * p2 + p3) * u * u * u);
 const lerp = (a, b, u) => (a == null || b == null ? (a ?? b) : a + (b - a) * u);
 const alerp = (a, b, u) => { const d = ((b - a + 540) % 360) - 180; return (a + d * u + 360) % 360; };
+const rlerp = (a, b, u) => (a == null || b == null ? (a ?? b) : ((alerp(a, b, u) + 180) % 360) - 180);   // bank, −180…180: through inverted
+const MEASURED = new Set(['ahrs', 'g1000', 'imu']);                       // imu = the camera's or phone's motion sensor
+// a sensor file covers only part of the flight (cols.attm): elsewhere the attitude is the GPS estimate
+const attMeasured = (F, i) => MEASURED.has(F.attitude) && (!F.cols.attm || F.cols.gs[i] < 25 || !!F.cols.attm[i]);
 
 function sample(t) {
   const F = S.flight, c = F.cols, n = F.n;
@@ -434,7 +439,7 @@ function sample(t) {
   return {
     i, u, x, y, z, lon: m.lng, lat: m.lat, alt: z / FT, gnd: lerp(F.G[i], F.G[j], u) / FT,
     gs: lerp(c.gs[i], c.gs[j], u), vs: lerp(c.vs[i], c.vs[j], u), trk: alerp(c.trk[i], c.trk[j], u), hdg: alerp(c.hdg[i], c.hdg[j], u),
-    pitch: lerp(c.pitch[i], c.pitch[j], u), roll: lerp(c.roll[i], c.roll[j], u), g: lerp(c.g[i], c.g[j], u),
+    pitch: lerp(c.pitch[i], c.pitch[j], u), roll: rlerp(c.roll[i], c.roll[j], u), g: lerp(c.g[i], c.g[j], u),
     hr: lerp(c.hr[i], c.hr[j], u), dist: lerp(F.dist[i], F.dist[j], u),
     ias: c.ias && lerp(c.ias[i], c.ias[j], u), tas: c.tas && lerp(c.tas[i], c.tas[j], u),
     oat: c.oat && lerp(c.oat[i], c.oat[j], u), rpm: c.rpm && lerp(c.rpm[i], c.rpm[j], u),
@@ -621,7 +626,7 @@ function overlayState(s) {
   const hrHist = [];
   for (let tt = Math.max(0, t - 900); tt <= t; tt += 20) { const v = sample(tt).hr; if (v != null) hrHist.push(v); }
   const tos = F.takeoffs.filter((x) => x <= t).length, lds = F.landings.filter((x) => x <= t).length;
-  const ahrs = F.attitude === 'ahrs' || F.attitude === 'g1000';
+  const attOk = attMeasured(F, i);
   const stats = [
     ['ELAPSED', `${hms(t)} / ${hms(end)}`, ''],
     ['AIRBORNE', hm(F.air[i]), 'H:MM'],
@@ -630,7 +635,7 @@ function overlayState(s) {
     ['MAX ALT', String(Math.round(F.maxAlt[i] / 10) * 10), 'FT'],
     ['MAX BANK', F.maxBank[i].toFixed(0), '°'],
   ];
-  if (ahrs && F.maxG[i] > 0) stats.push(['LOAD', `${F.minG[i].toFixed(2)} – ${F.maxG[i].toFixed(2)}`, 'G']);
+  if (MEASURED.has(F.attitude) && F.maxG[i] > 0) stats.push(['LOAD', `${F.minG[i].toFixed(2)} – ${F.maxG[i].toFixed(2)}`, 'G']);
   if (F.cols.ias) stats.push(['MAX IAS', String(Math.round(F.maxIas[i])), 'KT']);
   if (F.cols.fuelused) stats.push(['FUEL USED', (F.cols.fuelused[i] - F.cols.fuelused[0]).toFixed(1), 'GAL']);   // ∫ fuel flow
   if (F.hrN[i]) stats.push(['HR AVG · MAX', `${Math.round(F.hrSum[i] / F.hrN[i])} · ${Math.round(F.hrMax[i])}`, 'BPM']);
@@ -641,7 +646,7 @@ function overlayState(s) {
   return {
     ...g1k.state,
     hasPos: true,
-    title: `${d}  ·  ${F.callsign || F.tail}  ·  ${F.tail}  ·  DA40  ·  ${F.home || 'VTPH'}`,
+    title: `${d}  ·  ${F.callsign || F.tail}  ·  ${F.tail}  ·  ${F.aircraft || 'DA40'}  ·  ${F.home || 'VTPH'}`,
     lesson: otherStudent ? `${F.student} · ${F.lesson} · ${up}` : `${F.lesson} · ${up}`, phase: phaseAt(t, s).toUpperCase(),
     place: pl.text, legColor: pl.legColor, brg: pl.brg, brgLabel: pl.brgLabel,
     lcl: clock(t), utc: new Date(F.t0ms + t * 1000).toISOString().slice(11, 19) + 'Z',
@@ -650,7 +655,7 @@ function overlayState(s) {
     agl: F.agl === 'terrain' ? s.alt - s.gnd : (S.aglNow ?? s.alt - s.gnd),
     aglValid: F.agl === 'terrain' || S.aglNow != null,
     ias: s.ias, tas: s.tas, oat: s.oat, wind: s.wind, windFrom: s.windfrom, rpm: s.rpm,
-    hdg: s.hdg, trk: s.trk, pitch: s.pitch || 0, roll: s.roll || 0, g: ahrs ? s.g : null, attEst: !ahrs,
+    hdg: s.hdg, trk: s.trk, pitch: s.pitch || 0, roll: s.roll || 0, g: attOk ? s.g : null, attEst: !attOk,
     gsTrend: s.ias != null ? ((sample(t + 3).ias ?? 0) - (sample(Math.max(0, t - 3)).ias ?? 0))
       : ((sample(t + 3).gs ?? 0) - (sample(Math.max(0, t - 3)).gs ?? 0)), altTrend: (s.vs || 0) / 10,
     stats, statsNote: 'SO FAR',
@@ -975,10 +980,10 @@ function renderList() {
     box.append(b);
   }
   const have = all.filter((f) => f.source).length;
-  const measured = all.filter((f) => f.attitude === 'ahrs' || f.attitude === 'g1000').length;
+  const measured = all.filter((f) => MEASURED.has(f.attitude)).length;
   const panel = all.filter((f) => f.source === 'g1000').length;
   $('list-foot').innerHTML = `<b>${have}</b> of ${all.length} flights have a track · <b>${measured}</b> with measured attitude` +
-    (panel ? ` (<b>${panel}</b> from the aircraft's G1000 log)` : '') + `. GPS / iPhone / 15 s tracks show estimated attitude.`;
+    (panel ? ` (<b>${panel}</b> from the aircraft's G1000 log)` : '') + `. The others show attitude estimated from the track (EST).`;
   markSelected();
 }
 function markSelected() {
